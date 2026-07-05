@@ -18,6 +18,7 @@ export function NewsProvider({ children }) {
     setError("");
     try {
       const data = await fetchNews();
+      if (data.notModified) return; // 304: dữ liệu không đổi → giữ nguyên tin đang có
       setNews(data.news || []);
       setPatch(data.patch || null);
       setFallbackUrl(data.fallbackUrl || "");

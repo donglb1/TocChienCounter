@@ -195,20 +195,29 @@ export async function suggestPicks({ lane, enemies, allies }) {
   return parsed; // { picks:[{name,tier,counters,reason}], summary }
 }
 
-// Lấy tin tức Tốc Chiến (cào từ trang chính thức qua backend)
-export async function fetchNews() {
-  const res = await fetch(`${BACKEND_URL}/api/news`);
+// GET dung nạp 304 (Not Modified): các endpoint đặt Cache-Control (s-maxage/stale-while-revalidate)
+// nên CDN/HTTP client có thể trả 304 với body RỖNG. res.ok chỉ true với 200–299, nên nếu cứ
+// `if (!res.ok) throw` sẽ ném "Backend lỗi 304" oan. 304 = "dữ liệu không đổi" → trả null để
+// caller tự giữ dữ liệu cũ, KHÔNG coi là lỗi.
+async function getJson(url) {
+  const res = await fetch(url);
+  if (res.status === 304) return null; // không đổi → dùng lại dữ liệu đã có
   if (!res.ok) throw new Error(`Backend lỗi ${res.status}: ${await safeText(res)}`);
-  const data = await res.json();
-  return data; // { news:[{title,url,image,category,description,publishedAt}], fallbackUrl }
+  return res.json();
 }
 
-// Lấy tier list (cào từ web qua backend)
+// Lấy tin tức Tốc Chiến (cào từ trang chính thức qua backend). 304 → null (giữ tin đã có).
+export async function fetchNews() {
+  const data = await getJson(`${BACKEND_URL}/api/news`);
+  return data || { news: [], patch: null, fallbackUrl: "", notModified: true };
+  // { news:[{title,url,image,category,description,publishedAt}], fallbackUrl }
+}
+
+// Lấy tier list (cào từ web qua backend). 304 → null (giữ tier list đã có).
 export async function fetchTierList() {
-  const res = await fetch(`${BACKEND_URL}/api/tierlist`);
-  if (!res.ok) throw new Error(`Backend lỗi ${res.status}: ${await safeText(res)}`);
-  const data = await res.json();
-  return data; // { list:[{slug,name,tier,lanes}], order, source, fetchedAt }
+  const data = await getJson(`${BACKEND_URL}/api/tierlist`);
+  return data || { list: [], order: [], source: "", notModified: true };
+  // { list:[{slug,name,tier,lanes}], order, source, fetchedAt }
 }
 
 // Lấy SỐ LIỆU META Wild Rift (win/pick/ban rate từ op.gg) cho gợi ý cấm theo dữ liệu thật.

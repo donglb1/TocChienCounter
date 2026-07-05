@@ -2,7 +2,7 @@
 // Tách buildSession và suggestSession để 2 luồng không lẫn dữ liệu của nhau.
 import React, { useEffect, useState } from "react";
 import { StatusBar, StyleSheet, View, Text, TouchableOpacity } from "react-native";
-import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets, initialWindowMetrics } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { C, GRAD, glow } from "./src/theme";
@@ -40,12 +40,17 @@ const EMPTY_BUILD = { champ: "", lane: "", imageUri: null, enemies: [], build: n
 const EMPTY_SUGGEST = { lane: "", allies: [], enemies: [], build: null, champ: "" };
 
 export default function App() {
+  // SafeAreaProvider PHẢI bọc ngoài cùng: AppShell gọi useSafeAreaInsets() nên cần
+  // Provider là tổ tiên (trước đây Provider nằm trong return của AppShell → hook chạy
+  // khi chưa có Provider → ném "No safe area value available", ErrorBoundary bắt → crash layout).
   return (
-    <ErrorBoundary>
-      <NewsProvider>
-        <AppShell />
-      </NewsProvider>
-    </ErrorBoundary>
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+      <ErrorBoundary>
+        <NewsProvider>
+          <AppShell />
+        </NewsProvider>
+      </ErrorBoundary>
+    </SafeAreaProvider>
   );
 }
 
@@ -89,7 +94,6 @@ function AppShell() {
   };
 
   return (
-    <SafeAreaProvider>
       <SafeAreaView style={styles.root} edges={["top", "left", "right"]}>
         <StatusBar barStyle="light-content" backgroundColor={C.bg} />
         <LinearGradient
@@ -229,7 +233,6 @@ function AppShell() {
           })}
         </View>
       </SafeAreaView>
-    </SafeAreaProvider>
   );
 }
 
