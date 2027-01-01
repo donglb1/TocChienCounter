@@ -2,7 +2,16 @@
 // Tách buildSession và suggestSession để 2 luồng không lẫn dữ liệu của nhau.
 import React, { useEffect, useState } from "react";
 import { StatusBar, StyleSheet, View, Text, TouchableOpacity } from "react-native";
-import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets, initialWindowMetrics } from "react-native-safe-area-context";
+import { SafeAreaProvider, SafeAreaView, SafeAreaInsetsContext, initialWindowMetrics } from "react-native-safe-area-context";
+
+// Hook insets AN TOÀN: KHÔNG bao giờ ném "No safe area value available".
+// useSafeAreaInsets() gốc sẽ throw nếu context chưa sẵn sàng (mở app nguội trên
+// Android, initialWindowMetrics = null, hoặc trùng lặp bản thư viện). Ở đây đọc
+// thẳng context và fallback về 0 → app luôn render được, không sập màn.
+function useSafeInsets() {
+  const insets = React.useContext(SafeAreaInsetsContext);
+  return insets ?? { top: 0, bottom: 0, left: 0, right: 0 };
+}
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { C, GRAD, glow } from "./src/theme";
@@ -40,9 +49,10 @@ const EMPTY_BUILD = { champ: "", lane: "", imageUri: null, enemies: [], build: n
 const EMPTY_SUGGEST = { lane: "", allies: [], enemies: [], build: null, champ: "" };
 
 export default function App() {
-  // SafeAreaProvider PHẢI bọc ngoài cùng: AppShell gọi useSafeAreaInsets() nên cần
-  // Provider là tổ tiên (trước đây Provider nằm trong return của AppShell → hook chạy
-  // khi chưa có Provider → ném "No safe area value available", ErrorBoundary bắt → crash layout).
+  // SafeAreaProvider PHẢI bọc ngoài cùng: AppShell đọc insets nên cần Provider là
+  // tổ tiên (trước đây Provider nằm trong return của AppShell → đọc insets khi chưa
+  // có Provider → ném "No safe area value available", ErrorBoundary bắt → crash layout).
+  // Kèm useSafeInsets() có fallback 0 để không bao giờ ném lỗi này nữa dù ở trường hợp biên.
   return (
     <SafeAreaProvider initialMetrics={initialWindowMetrics}>
       <ErrorBoundary>
@@ -55,7 +65,7 @@ export default function App() {
 }
 
 function AppShell() {
-  const insets = useSafeAreaInsets();
+  const insets = useSafeInsets();
   const [tab, setTab] = useState("home");
 
   // Luồng BUILD: setup → confirm → (picks | result)
